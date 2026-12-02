@@ -6,7 +6,7 @@ class StatefulButton {
   #button;
   #defaultText;
   #loadingText = "Loading...";
-  #disabledReasons = new Set();
+  #disableReasons = new Set();
 
   /** @param {HTMLButtonElement} button */
   constructor(button) {
@@ -19,8 +19,8 @@ class StatefulButton {
   }
 
   setDisabledBy(reason, isDisabled) {
-    if (isDisabled) this.#disabledReasons.add(reason);
-    else this.#disabledReasons.delete(reason);
+    if (isDisabled) this.#disableReasons.add(reason);
+    else this.#disableReasons.delete(reason);
     this.#updateDisabled();
   }
 
@@ -32,7 +32,7 @@ class StatefulButton {
   }
 
   #updateDisabled() {
-    this.#button.disabled = this.#disabledReasons.size > 0;
+    this.#button.disabled = this.#disableReasons.size > 0;
   }
 }
 

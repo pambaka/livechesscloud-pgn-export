@@ -17,6 +17,10 @@ import { pgnStatus, tournamentStatus } from "./status.js";
 import { pgnList } from "./pgn-list.js";
 import { pgnButton, submitButton } from "./stateful-button.js";
 
+const DISABLE_REASON = {
+  pgnLoading: "pgnLoading",
+};
+
 let loadedTournamentId = "";
 let roundsData = null;
 const selectedGames = new Set();
@@ -38,6 +42,7 @@ pgnButton.onClick(async () => {
   pgnStatus.clear();
   pgnList.clear();
   pgnButton.setLoading(true);
+  submitButton.setDisabledBy(DISABLE_REASON.pgnLoading, true);
   const sortedGames = [...selectedGames].sort((game1, game2) => {
     const [round1, board1] = game1.split("-").map(Number);
     const [round2, board2] = game2.split("-").map(Number);
@@ -70,6 +75,7 @@ pgnButton.onClick(async () => {
     } else console.error(error);
   } finally {
     pgnButton.setLoading(false);
+    submitButton.setDisabledBy(DISABLE_REASON.pgnLoading, false);
     updateSelectionState();
   }
 });
