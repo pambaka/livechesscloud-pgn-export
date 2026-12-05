@@ -19,7 +19,21 @@ class Status {
     this.#scrollTo();
   }
 
-  showInfo(message) {
+  async withSlowRequestMessage(requestFn, message, delay = 3000) {
+    let isSlowRequest = false;
+    const slowTimer = setTimeout(() => {
+      isSlowRequest = true;
+      this.#showInfo(message);
+    }, delay);
+    try {
+      return await requestFn();
+    } finally {
+      clearTimeout(slowTimer);
+      if (isSlowRequest) this.clear();
+    }
+  }
+
+  #showInfo(message) {
     this.#show(message);
     this.#scrollTo();
   }

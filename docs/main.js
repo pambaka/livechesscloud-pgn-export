@@ -12,14 +12,17 @@ import {
   introBlock,
 } from "./elements.js";
 
-import { ApiError, fetchPgns, fetchRounds } from "./api.js";
+import { fetchPgns, fetchRounds, getErrorMessage } from "./api.js";
 import { pgnStatus, tournamentStatus } from "./status.js";
 import { pgnList } from "./pgn-list.js";
 import { pgnButton, submitButton } from "./stateful-button.js";
 
 const DISABLE_REASON = {
   pgnLoading: "pgnLoading",
+  noSelectedGames: "noSelectedGames",
 };
+
+const WAKE_UP_MESSAGE = "Waking up the server, this may take up to a minute";
 
 let loadedTournamentId = "";
 let roundsData = null;
@@ -48,36 +51,33 @@ pgnButton.onClick(async () => {
     const [round2, board2] = game2.split("-").map(Number);
     return round1 - round2 || board1 - board2;
   });
+  let pgnsData;
   try {
-    const { games, missing } = await fetchPgns(loadedTournamentId, sortedGames);
-    for (const game of games) {
-      pgnList.addPgn(game.round, game.board, game.pairing, game.pgn);
-    }
-    if (missing.length) {
-      pgnStatus.showError(
-        `Some games are missing (round-board): ${missing.join(", ")}`,
-      );
-    } else pgnList.scrollTo();
+    pgnsData = await pgnStatus.withSlowRequestMessage(
+      () => fetchPgns(loadedTournamentId, sortedGames),
+      WAKE_UP_MESSAGE,
+    );
   } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.status === 404)
-        pgnStatus.showError(
-          `Games not found (round-board): ${sortedGames.join(", ")}`,
-        );
-      else if (error.status === 429)
-        pgnStatus.showError("Too many requests, try in a minute");
-      else if (error.status === 502)
-        pgnStatus.showError("Service is unavailable");
-      else {
-        pgnStatus.showError("Something went wrong");
-        console.error(error);
-      }
-    } else console.error(error);
+    pgnStatus.showError(
+      getErrorMessage(error, {
+        404: `Games not found (round-board): ${sortedGames.join(", ")}`,
+      }),
+    );
+    return;
   } finally {
     pgnButton.setLoading(false);
     submitButton.setDisabledBy(DISABLE_REASON.pgnLoading, false);
     updateSelectionState();
   }
+  const { games, missing } = pgnsData;
+  for (const game of games) {
+    pgnList.addPgn(game.round, game.board, game.pairing, game.pgn);
+  }
+  if (missing.length) {
+    pgnStatus.showError(
+      `Some games are missing (round-board): ${missing.join(", ")}`,
+    );
+  } else pgnList.scrollTo();
 });
 
 form.addEventListener("submit", handleSubmit);
@@ -89,36 +89,24 @@ async function handleSubmit(event) {
   pgnStatus.clear();
   submitButton.setLoading(true);
   const id = tournamentInput.value.trim();
-  const slowTimer = setTimeout(() => {
-    tournamentStatus.showInfo(
-      "Waking up the server, this may take up to a minute",
-    );
-  }, 3000);
   try {
-    roundsData = await fetchRounds(id);
-    loadedTournamentId = id;
-    tournamentStatus.clear();
-    introBlock.hidden = true;
+    roundsData = await tournamentStatus.withSlowRequestMessage(
+      () => fetchRounds(id),
+      WAKE_UP_MESSAGE,
+    );
   } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.status === 422)
-        tournamentStatus.showError("Incorrect tournament ID format");
-      else if (error.status === 502)
-        tournamentStatus.showError(
-          "Tournament not found or Service is unavailable",
-        );
-      else if (error.status === 429)
-        tournamentStatus.showError("Too many requests, try in a minute");
-      else {
-        tournamentStatus.showError("Something went wrong");
-        console.error(error);
-      }
-    } else console.error(error);
+    tournamentStatus.showError(
+      getErrorMessage(error, {
+        422: "Incorrect tournament ID format",
+        502: "Tournament not found or Service is unavailable",
+      }),
+    );
     return;
   } finally {
     submitButton.setLoading(false);
-    clearTimeout(slowTimer);
   }
+  loadedTournamentId = id;
+  introBlock.hidden = true;
   responseBlock.hidden = false;
 
   for (const round in roundsData) {
@@ -194,7 +182,10 @@ function getGameKey(round, board) {
 }
 
 function updateSelectionState() {
-  pgnButton.setDisabledBy("noSelectedGames", selectedGames.size === 0);
+  pgnButton.setDisabledBy(
+    DISABLE_REASON.noSelectedGames,
+    selectedGames.size === 0,
+  );
   selectedGamesCounter.textContent = selectedGames.size;
 }
 
