@@ -26,6 +26,7 @@ const WAKE_UP_MESSAGE = "Waking up the server, this may take up to a minute";
 
 let loadedTournamentId = "";
 let roundsData = null;
+let visibleGames = {};
 const selectedGames = new Set();
 const filters = {
   round: null,
@@ -33,12 +34,17 @@ const filters = {
 };
 
 selectAllCheckbox.addEventListener("change", () => {
-  const checkboxes = pairsBlock.querySelectorAll("input[type=checkbox]");
   const isAllChecked = selectAllCheckbox.checked;
+  for (const round in visibleGames) {
+    for (const board in visibleGames[round]) {
+      updateSelectedGames(round, board, isAllChecked);
+    }
+  }
+  const checkboxes = pairsBlock.querySelectorAll("input");
   for (const checkbox of checkboxes) {
     checkbox.checked = isAllChecked;
-    checkbox.dispatchEvent(new Event("change"));
   }
+  updateSelectionState();
 });
 
 pgnButton.onClick(async () => {
@@ -166,9 +172,16 @@ function createTableRow(round, board, pairing) {
 }
 
 function updateSelectAllCheckbox() {
-  const all = pairsBlock.querySelectorAll("input[type=checkbox]");
-  const checked = pairsBlock.querySelectorAll("input[type=checkbox]:checked");
-  selectAllCheckbox.checked = all.length > 0 && all.length === checked.length;
+  selectAllCheckbox.checked = false;
+  for (const round in visibleGames) {
+    for (const board in visibleGames[round]) {
+      if (!selectedGames.has(getGameKey(round, board))) {
+        selectAllCheckbox.checked = false;
+        return;
+      }
+      selectAllCheckbox.checked = true;
+    }
+  }
 }
 
 function updateSelectedGames(round, board, isChecked) {
@@ -196,6 +209,7 @@ function resetTournament() {
   selectedGames.clear();
   loadedTournamentId = "";
   roundsData = null;
+  visibleGames = {};
   filters.round = null;
   filters.query = "";
   updateSelectionState();
@@ -228,14 +242,14 @@ function updateSearch() {
 }
 
 function renderTable() {
-  const data = getVisibleGames();
+  visibleGames = getVisibleGames();
   pairsBlock.replaceChildren();
-  for (const round in data) {
+  for (const round in visibleGames) {
     if (filters.round === null) {
       pairsBlock.append(getRoundSeparator(round));
     }
-    for (const board in data[round]) {
-      const row = createTableRow(round, board, data[round][board]);
+    for (const board in visibleGames[round]) {
+      const row = createTableRow(round, board, visibleGames[round][board]);
       pairsBlock.append(row);
     }
   }
