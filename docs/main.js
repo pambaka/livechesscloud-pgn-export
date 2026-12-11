@@ -125,6 +125,7 @@ async function handleSubmit(event) {
     tab.dataset.round = round;
     roundsBlock.appendChild(tab);
   }
+  updateScrollHints();
   const firstRound = roundsBlock.firstElementChild;
   if (firstRound) {
     firstRound.click();
@@ -133,6 +134,13 @@ async function handleSubmit(event) {
 /** @param {PointerEvent} event */
 function handleTabClick(event) {
   const tab = /** @type {HTMLButtonElement}*/ (event.currentTarget);
+  if (event.isTrusted) {
+    tab.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "nearest",
+    });
+  }
   if (filters.round === null) {
     filters.query = "";
     selectedGames.clear();
@@ -286,3 +294,15 @@ function getRoundSeparator(round) {
   row.append(cell);
   return row;
 }
+
+function updateScrollHints() {
+  const { scrollLeft, scrollWidth, clientWidth } = roundsBlock;
+  const canScrollLeft = scrollLeft > 1;
+  const canScrollRight = scrollLeft + clientWidth < scrollWidth - 1;
+
+  roundsBlock.classList.toggle("fade-left", canScrollLeft);
+  roundsBlock.classList.toggle("fade-right", canScrollRight);
+}
+
+roundsBlock.addEventListener("scroll", updateScrollHints);
+new ResizeObserver(updateScrollHints).observe(roundsBlock);

@@ -216,6 +216,44 @@ button:not(:disabled):hover {
   display: flex;
   gap: 0.375rem;
   overflow-x: auto;
+  padding-bottom: 0.7rem;
+  margin-bottom: -0.7rem;
+  --fade-start: 2.5rem;
+  --fade-end: 0rem;
+  scroll-padding-inline: var(--fade-start);
+}
+
+@media (pointer: coarse) {
+  #rounds {
+    padding-bottom: 0.375rem;
+    margin-bottom: -0.375rem;
+  }
+}
+
+#rounds.fade-left {
+  mask-image: linear-gradient(
+    to left,
+    #000 calc(100% - var(--fade-start)),
+    transparent calc(100% - var(--fade-end))
+  );
+}
+
+#rounds.fade-right {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fade-start)),
+    transparent calc(100% - var(--fade-end))
+  );
+}
+
+#rounds.fade-left.fade-right {
+  mask-image: linear-gradient(
+    to right,
+    transparent var(--fade-end),
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-start)),
+    transparent calc(100% - var(--fade-end))
+  );
 }
 
 .round-tab {
