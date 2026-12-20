@@ -79,10 +79,15 @@ pgnButton.onClick(async () => {
   for (const game of games) {
     pgnList.addPgn(game.round, game.board, game.pairing, game.pgn);
   }
+  const errors = [];
   if (missing.length) {
-    pgnStatus.showError(
-      `Some games are missing (round-board): ${missing.join(", ")}`,
-    );
+    errors.push(`Some games are missing (round-board): ${missing.join(", ")}`);
+  }
+  if (pgnList.hasGamesWithIllegalMoves) {
+    errors.push(`‘!’ marks games containing illegal moves`);
+  }
+  if (errors.length) {
+    pgnStatus.showError(errors.join("\n\n"));
   } else pgnList.scrollTo();
 });
 

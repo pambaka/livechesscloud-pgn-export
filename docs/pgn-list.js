@@ -13,6 +13,7 @@ class PgnList {
   #element;
   #downloadButton;
   #games = [];
+  #hasGamesWithIllegalMoves = false;
 
   /**@param {HTMLElement} element*/
   constructor(element) {
@@ -24,9 +25,14 @@ class PgnList {
     this.#downloadButton.disabled = false;
   }
 
+  get hasGamesWithIllegalMoves() {
+    return this.#hasGamesWithIllegalMoves;
+  }
+
   clear() {
     this.#element.replaceChildren();
     this.#games = [];
+    this.#hasGamesWithIllegalMoves = false;
   }
 
   addPgn(roundNum, boardNum, pairing, text) {
@@ -36,7 +42,7 @@ class PgnList {
       `Round ${roundNum} Board ${boardNum}`;
     pgnItem.querySelector(".white").append(pairing.white);
     pgnItem.querySelector(".black").append(pairing.black);
-    pgnItem.querySelector(".pgn-text").textContent = text;
+    this.#renderPgnText(pgnItem.querySelector(".pgn-text"), text);
     this.#games.push(text);
     /**@type {HTMLButtonElement} */
     const copyButton = pgnItem.querySelector(".copy-button");
@@ -49,6 +55,29 @@ class PgnList {
       behavior: "smooth",
       block: "nearest",
     });
+  }
+
+  /**
+   * @param {HTMLElement} element
+   * @param {string} text
+   */
+  #renderPgnText(element, text) {
+    const tagsEnd = text.indexOf("\n\n");
+    const commentStart = text.indexOf("{", tagsEnd);
+    if (commentStart === -1) {
+      element.textContent = text;
+      return;
+    }
+    const commentEnd = text.indexOf("}", commentStart);
+    const span = document.createElement("span");
+    span.classList.add("illegal-move");
+    span.textContent = text.slice(commentStart + 1, commentEnd);
+    element.append(
+      text.slice(0, commentStart + 1),
+      span,
+      text.slice(commentEnd),
+    );
+    this.#hasGamesWithIllegalMoves = true;
   }
 }
 
