@@ -1,8 +1,13 @@
+import chess.pgn
+import io
+import logging
 import textwrap
 from datetime import UTC, datetime
 from typing import Any
 
 from tournament import Pairing
+
+logger = logging.getLogger(__name__)
 
 RESULT_MAP = {
     "WHITEWIN": "1-0",
@@ -41,7 +46,7 @@ class PGNBuilder:
         formatted_tags = self._format_tags(tags)
         moves = self._build_moves(game)
         moves_text = f"{moves} {game_result}".strip()
-        wrapped_moves_text = textwrap.fill(moves_text, width=80)
+        wrapped_moves_text = textwrap.fill(moves_text, width=79)
         return f"{formatted_tags}\n\n{wrapped_moves_text}\n"
 
     @classmethod
@@ -73,8 +78,8 @@ class PGNBuilder:
         except (KeyError, TypeError, ValueError, OverflowError, OSError):
             return UNKNOWN_DATE
 
-    @staticmethod
-    def _build_moves(game: dict[str, Any]) -> str:
+    @classmethod
+    def _build_moves(cls, game: dict[str, Any]) -> str:
         raw_moves: list[str] = game.get("moves") or []
         moves = [move.split()[0] for move in raw_moves]
         pgn_moves: list[str] = []
@@ -83,4 +88,28 @@ class PGNBuilder:
                 pgn_moves.append(f"{i//2 + 1}. {move}")
             else:
                 pgn_moves.append(move)
-        return " ".join(pgn_moves)
+        return cls._comment_out_illegal_moves(" ".join(pgn_moves))
+
+    @staticmethod
+    def _comment_out_illegal_moves(pgn_moves: str) -> str:
+        game = chess.pgn.read_game(io.StringIO(pgn_moves))
+        if game is None or not game.errors:
+            return pgn_moves
+
+        legal_moves_count = game.end().ply()
+        parts = pgn_moves.split()
+        count = 0
+        for i, part in enumerate(parts):
+            if part.endswith("."):
+                continue
+            if count == legal_moves_count:
+                if i > 0 and parts[i - 1].endswith("."):
+                    illegal_start = i - 1
+                else:
+                    illegal_start = i
+                illegal_part = "{" + " ".join(parts[illegal_start:]) + "}"
+                updated_parts = parts[:illegal_start] + [illegal_part]
+                return " ".join(updated_parts)
+            count += 1
+        logger.warning("Illegal move not found in PGN string: %s", pgn_moves)
+        return pgn_moves
